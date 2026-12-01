@@ -1,5 +1,5 @@
-# CLAUDE.md
+@AGENTS.md
 
-Telegram bot + REST API for fitness challenges. Users log workouts, track progress, and compete in group challenges. Built with FastAPI, Supabase, and python-telegram-bot.
+## Claude Code commands
 
-See `.claude/rules/` for detailed instructions. Review `tasks/lessons.md` at session start.
+Slash commands live in `.claude/commands/` (`/code-review`, `/review-all`, `/review-commit`, `/review-staged`, `/review-fix-loop-staged`). There is a `planner` subagent in `.claude/agents/`.
