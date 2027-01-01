@@ -23,6 +23,7 @@ setup_django()
 from django.core.wsgi import get_wsgi_application
 from django.conf import settings
 
+from app.config import settings as app_config
 from app.routers import telegram, admin
 
 # Import API routers
@@ -99,6 +100,10 @@ async def lifespan(app: FastAPI):
 
     # Startup
     logger.info("Application starting up...")
+    if not app_config.ADMIN_API_KEY.strip():
+        logger.error(
+            "ADMIN_API_KEY is not configured; key-protected API endpoints will return 403"
+        )
 
     # Start scheduler (optionally gated by env var for testing/dev)
     if os.getenv("ENABLE_REMINDER_SCHEDULER", "true").lower() == "true":

@@ -4,8 +4,11 @@ import re
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
 
 from tests.api.conftest import make_challenge_model, make_exercise_type_model, make_log_model, make_user_stats_model
+from app.main import app
+from src.api.security import is_valid_api_key
 
 
 class TestAuthenticationRequired:
@@ -175,6 +178,7 @@ class TestUnconfiguredApiKey:
             ("GET", "/api/v1/users"),
             ("GET", "/api/v1/users/me/settings"),
             ("GET", "/jobs/registration"),
+            ("POST", "/jobs/daily-reminder"),
         ],
     )
     def test_blank_configured_key_rejects_requests(
@@ -182,18 +186,44 @@ class TestUnconfiguredApiKey:
     ):
         with patch("app.config.settings.ADMIN_API_KEY", configured), patch(
             "src.api.routers.users.app_user_repo.get_all", new=AsyncMock(return_value=[])
-        ), patch(
+        ) as get_all, patch(
             "src.api.routers.users.user_settings_repo.get_or_create", new=AsyncMock()
         ) as get_settings, patch(
             "app.routers.admin.app_settings_repo.get_singleton", new=AsyncMock()
-        ) as get_app_settings:
+        ) as get_app_settings, patch(
+            "app.routers.admin.check_daily_reminders", new=AsyncMock()
+        ) as check_reminders:
             response = client.request(
                 method, path, headers={**user_context_headers, "Authorization": header}
             )
 
         assert response.status_code == 403
+        get_all.assert_not_awaited()
+        check_reminders.assert_not_awaited()
         get_settings.assert_not_awaited()
         get_app_settings.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("configured", "token", "expected"),
+    [
+        ("  secret  ", "secret", True),
+        ("secret", "secreT", False),
+        ("secret", "ключ", False),
+        ("", "", False),
+    ],
+)
+def test_is_valid_api_key(configured, token, expected):
+    with patch("app.config.settings.ADMIN_API_KEY", configured):
+        assert is_valid_api_key(token) is expected
+
+
+@pytest.mark.parametrize(("configured", "logged"), [("", True), ("secret", False)])
+def test_startup_logs_blank_api_key(monkeypatch, caplog, configured, logged):
+    monkeypatch.setenv("ENABLE_REMINDER_SCHEDULER", "false")
+    with patch("app.config.settings.ADMIN_API_KEY", configured), TestClient(app):
+        pass
+    assert ("ADMIN_API_KEY is not configured" in caplog.text) is logged
 
 
 class TestPublicEndpoints:

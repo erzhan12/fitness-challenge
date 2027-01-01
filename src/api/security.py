@@ -6,7 +6,6 @@ Supports user context via X-Telegram-User-Id header for multi-user operations.
 """
 
 import hmac
-import logging
 from typing import Optional
 
 from fastapi import Depends, HTTPException, Security, Header, status
@@ -14,8 +13,6 @@ from fastapi.security import APIKeyHeader
 from app.config import settings
 from src.core.models import AppUser
 from src.core.repositories import app_user_repo
-
-logger = logging.getLogger(__name__)
 
 # API key header configuration
 api_key_header = APIKeyHeader(
@@ -32,7 +29,6 @@ def is_valid_api_key(token: str) -> bool:
     """
     expected = settings.ADMIN_API_KEY.strip()
     if not expected:
-        logger.error("ADMIN_API_KEY is not configured; rejecting API request")
         return False
     return hmac.compare_digest(token.strip().encode(), expected.encode())
 
