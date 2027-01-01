@@ -3,7 +3,7 @@
 ## Workflow
 1. Plan first — describe approach and wait for approval
 2. If >3 files affected, break into smaller tasks
-3. Track work in `tasks/todo.md` as checkable items
+3. Track work in GitHub Issues, as described in `AGENTS.md`
 4. After writing code, list what could break and suggest tests
 5. Bug fixes start with a reproducing test
 
@@ -11,7 +11,7 @@
 - Business logic lives in `src/api/services.py`, not in route handlers
 - Pydantic models for all request/response schemas in `src/api/models.py`
 - Feature plans go in `docs/features/NNNN_PLAN.md` with sequential numbering
-- Mock Supabase in tests using `create_mock_query` from `tests/api/conftest.py`
+- API tests mock the repositories with the `mock_repos` fixture from `tests/api/conftest.py`; tests that need real SQL use `@pytest.mark.django_db` (in-memory SQLite)
 
 ## Safety Rules
 - Never overwrite existing files without confirmation; create `.bak` backup if risky

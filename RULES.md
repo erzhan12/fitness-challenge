@@ -29,6 +29,9 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
    - `src/api/routers/logs.py` - Exercise log operations
    - `src/api/routers/stats.py` - Statistics and progress
    - `src/api/routers/workouts.py` - Workout parsing and AI features
+   - `src/api/routers/exception_days.py` - Challenge rest days
+   - `src/api/routers/settings.py` - Reminder settings
+   - `src/api/routers/users.py` - Registration, profiles, approval
 
 3. **Define Pydantic models** in `src/api/models.py`:
    - Request models (e.g., `ExerciseLogCreate`, `ChallengeUpdate`)
@@ -40,12 +43,12 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
    - Error cases (404, 400, 422)
    - Authentication/authorization (401, 403)
    - Edge cases (empty results, invalid input)
-   - Use mocking to avoid hitting real Supabase
+   - Use the `mock_repos` fixture so tests never reach a real database
 
 5. **Security and authentication**:
    - All POST/PATCH/DELETE endpoints MUST require API key authentication
-   - GET endpoints are public (read-only access)
-   - Use `require_api_key` dependency from `src/api/security.py`
+   - Endpoints that read or write user data, GETs included, require the `X-Telegram-User-Id` header via `get_current_user`
+   - Use the `verify_api_key` and `get_current_user` dependencies from `src/api/security.py`
 
 6. **OpenAPI documentation**:
    - Add `summary` and `description` to endpoints
@@ -56,34 +59,7 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
 
 ### Example Implementation:
 
-```python
-# In src/api/routers/challenges.py
-
-@router.patch(
-    "/challenges/{challenge_id}/archive",
-    response_model=ChallengeOut,
-    summary="Archive a challenge",
-    description="Marks a challenge as inactive/archived",
-    tags=["Challenges"],
-    responses={
-        200: {"description": "Challenge archived successfully"},
-        401: {"description": "Missing or invalid API key"},
-        404: {"description": "Challenge not found"},
-    }
-)
-async def archive_challenge(
-    challenge_id: int,
-    api_key: str = Depends(require_api_key)
-):
-    """
-    Archive a challenge by setting is_active to False.
-
-    - **challenge_id**: ID of the challenge to archive
-
-    Returns the updated challenge details.
-    """
-    return await services.archive_challenge(challenge_id)
-```
+Follow `update_existing_challenge` in `src/api/routers/challenges.py`: it has the decorator metadata, both auth dependencies, and the 404 handling.
 
 ### Exception: Internal Helpers
 
@@ -107,9 +83,14 @@ src/api/              # REST API layer (HTTP/JSON-first)
 └── routers/          # HTTP endpoint definitions
     ├── exercises.py
     ├── challenges.py
+    ├── exception_days.py
     ├── logs.py
     ├── stats.py
-    └── workouts.py
+    ├── workouts.py
+    ├── settings.py
+    └── users.py
+
+src/core/             # Django models, repositories, migrations, admin, validators
 
 app/                  # Telegram bot layer
 ├── main.py           # FastAPI app + router registration
@@ -168,39 +149,34 @@ For each new endpoint, test:
 Use the helper from `tests/api/conftest.py`:
 
 ```python
-from unittest.mock import patch, Mock
-from tests.api.conftest import create_mock_query
+from tests.api.conftest import make_exercise_type_model
 
-def test_create_exercise_success(client, auth_headers, mock_exercise_type_data):
+def test_create_exercise_success(
+    client, auth_and_user_headers, mock_repos, mock_exercise_type_data
+):
     """Test successful creation of exercise type."""
-    with patch("src.api.services.get_supabase") as mock_get_sb:
-        mock_sb = Mock()
-        mock_sb.table.return_value.insert.return_value = create_mock_query(
-            [mock_exercise_type_data]
-        )
-        mock_get_sb.return_value = mock_sb
+    mock_repos["exercise_type"].create.return_value = make_exercise_type_model(
+        mock_exercise_type_data
+    )
 
-        response = client.post(
-            "/api/v1/exercises",
-            json={"name": "pushups", "display_name": "Push-ups", "emoji": "💪"},
-            headers=auth_headers
-        )
+    response = client.post(
+        "/api/v1/exercises",
+        json={"name": "pushups", "display_name": "Push-ups", "emoji": "💪"},
+        headers=auth_and_user_headers,
+    )
 
-        assert response.status_code == 201
-        assert response.json()["name"] == "pushups"
+    assert response.status_code == 201
+    assert response.json()["name"] == "pushups"
 ```
 
 ### Running Tests
 
 ```bash
 # Run all API tests
-pytest tests/api/
+uv run pytest tests/api/
 
 # Run specific test file
-pytest tests/api/test_exercises.py
-
-# Run with coverage
-pytest tests/api/ --cov=src.api --cov-report=html
+uv run pytest tests/api/test_exercises.py
 ```
 
 ---
@@ -210,14 +186,14 @@ pytest tests/api/ --cov=src.api --cov-report=html
 ### API Key Authentication
 
 - Configured via `ADMIN_API_KEY` environment variable
-- Implemented in `src/api/security.py` via `require_api_key` dependency
+- Implemented in `src/api/security.py` via the `verify_api_key` dependency
 - Supports both `Bearer <token>` and raw token formats
 
 ### Endpoint Security Rules
 
 | HTTP Method | Authentication Required | Notes |
 |-------------|------------------------|-------|
-| GET | ❌ No (public) | Read-only operations |
+| GET | User header only | `X-Telegram-User-Id`; the admin reads `GET /users` and `GET /users/{user_id}` need the API key instead |
 | POST | ✅ Yes | Creating resources |
 | PATCH | ✅ Yes | Updating resources |
 | PUT | ✅ Yes | Replacing resources |
@@ -225,75 +201,35 @@ pytest tests/api/ --cov=src.api --cov-report=html
 
 **Example:**
 ```python
-from src.api.security import require_api_key
+from src.api.security import get_current_user, verify_api_key
 
-@router.post("/logs")
-async def create_log(
-    log: ExerciseLogCreate,
-    api_key: str = Depends(require_api_key)  # ✅ Requires auth
+@router.post("")
+async def create_new_log(
+    data: ExerciseLogCreate,
+    _: str = Depends(verify_api_key),
+    current_user: AppUser = Depends(get_current_user),
 ):
     ...
 
-@router.get("/logs")
-async def list_logs():  # ❌ No auth required (public read)
+@router.get("")
+async def list_all_logs(current_user: AppUser = Depends(get_current_user)):
     ...
 ```
 
 ---
 
-## Database Patterns (Supabase)
+## Database Patterns (Django ORM)
 
-### Using the Supabase Client
-
-Always use the dependency injection pattern:
+Models live in `src/core/models.py`. All queries go through the async repository singletons in `src/core/repositories.py` (`exercise_type_repo`, `challenge_repo`, `log_repo`, `user_stats_repo`, `user_settings_repo`, and so on). Services import them at module level, which is what lets `mock_repos` patch them:
 
 ```python
-from app.dependencies import get_supabase
+from src.core.repositories import exercise_type_repo
 
-# In services
-def get_exercise_types():
-    sb = get_supabase()
-    result = sb.table("exercise_types").select("*").eq("is_active", True).execute()
-    return result.data
+async def list_exercise_types(user_id: int, is_active: bool = True):
+    return await exercise_type_repo.get_all(is_active=is_active, user_id=user_id)
 ```
 
-### Common Patterns
-
-**Select with filters:**
-```python
-sb.table("exercise_logs")\
-  .select("*, exercise_types(*)")\
-  .eq("exercise_type_id", exercise_id)\
-  .gte("date", start_date)\
-  .lte("date", end_date)\
-  .order("date", desc=True)\
-  .execute()
-```
-
-**Insert:**
-```python
-sb.table("exercise_logs").insert({
-    "exercise_type_id": 1,
-    "count": 25,
-    "date": "2024-01-15"
-}).execute()
-```
-
-**Update:**
-```python
-sb.table("exercise_types")\
-  .update({"is_active": False})\
-  .eq("id", exercise_id)\
-  .execute()
-```
-
-**Delete:**
-```python
-sb.table("exercise_logs")\
-  .delete()\
-  .eq("id", log_id)\
-  .execute()
-```
+Pass `user_id` to every repository call that serves a user request, so one user cannot read another's rows. Add a new query as a repository method wrapped in `@sync_to_async`. Schema changes need a Django migration in `src/core/migrations/`.
 
 ---
 
@@ -345,7 +281,7 @@ Use clear, descriptive commit messages:
 
 ### Before Committing
 
-1. Run tests: `pytest tests/api/`
+1. Run tests: `make test`
 2. Verify API docs: Check `/docs` endpoint
 3. Ensure no linting errors
 4. Test manually in development
@@ -356,40 +292,7 @@ Use clear, descriptive commit messages:
 
 ### 1. Don't Duplicate Business Logic
 
-❌ **Wrong:**
-```python
-# In telegram handler
-def handle_log(count):
-    sb = get_supabase()
-    sb.table("exercise_logs").insert(...)
-    # Calculate stats here
-
-# In API endpoint
-def create_log(log):
-    sb = get_supabase()
-    sb.table("exercise_logs").insert(...)
-    # Calculate stats here again (duplicated!)
-```
-
-✅ **Correct:**
-```python
-# In src/api/services.py
-def create_exercise_log(exercise_type_id, count, date):
-    """Shared function used by both Telegram and API."""
-    sb = get_supabase()
-    # Insert log and calculate stats
-    return log, stats
-
-# In telegram handler
-def handle_log(count):
-    log, stats = create_exercise_log(...)
-    send_telegram_message(format_as_html(stats))
-
-# In API endpoint
-def create_log(log):
-    log, stats = create_exercise_log(...)
-    return {"log": log, "stats": stats}
-```
+Put the operation in one function in `src/api/services.py`. The API returns its structured result; the Telegram handler formats the same result as HTML. Do not write a second copy of the query or the stats calculation in a handler.
 
 ### 2. Don't Return HTML from API Endpoints
 
@@ -409,27 +312,9 @@ async def get_stats():
     return {"total": 100, "unit": "reps"}  # Structured data
 ```
 
-### 3. Always Mock Supabase in Tests
+### 3. Keep Tests Off the Real Database
 
-Never hit the real database in unit tests.
-
-❌ **Wrong:**
-```python
-def test_create_log(client):
-    # This will try to connect to real Supabase!
-    response = client.post("/api/v1/logs", json={...})
-```
-
-✅ **Correct:**
-```python
-def test_create_log(client):
-    with patch("src.api.services.get_supabase") as mock_get_sb:
-        mock_sb = Mock()
-        mock_sb.table.return_value.insert.return_value = create_mock_query([...])
-        mock_get_sb.return_value = mock_sb
-
-        response = client.post("/api/v1/logs", json={...})
-```
+Use the `mock_repos` fixture for API tests (see Mock Pattern above). A test that needs real SQL uses `@pytest.mark.django_db`, which runs on in-memory SQLite.
 
 ### 4. Don't Forget Authentication on Write Endpoints
 
@@ -447,7 +332,8 @@ async def create_challenge(challenge: ChallengeCreate):
 @router.post("/challenges")
 async def create_challenge(
     challenge: ChallengeCreate,
-    api_key: str = Depends(require_api_key)  # ✅
+    _: str = Depends(verify_api_key),
+    current_user: AppUser = Depends(get_current_user),
 ):
 ```
 
@@ -462,7 +348,7 @@ async def create_challenge(
 - **`src/api/routers/`** - REST API endpoint definitions
 - **`app/services/workout_service.py`** - Core domain logic (stats, logs, challenges)
 - **`src/core/utils.py`** - Shared utilities (progress calculations, date helpers)
-- **`app/dependencies.py`** - Supabase client injection
+- **`src/core/models.py`**, **`src/core/repositories.py`** - Django models and the async data-access layer
 - **`tests/api/conftest.py`** - Test fixtures and helpers
 - **`docs/features/0003_PLAN.md`** - REST API architecture plan
 
@@ -637,13 +523,13 @@ The application includes an automated evening reminder system that sends Telegra
 **Reminder Logic (Cumulative Catch-Up):**
 - `compute_evening_reminder()` (`app/services/workout_service.py`) - Determines incomplete challenges using **cumulative progress**:
   - Fetches `cumulative_total` per challenge (all logs up to today)
-  - Computes `expected_progress` using `calculate_expected_progress(target_total, day_number, total_days, daily_target)` from `src/core/utils.py`
+  - Computes `expected_progress` using `calculate_expected_progress(daily_target, day_number, total_days)` from `src/core/utils.py`
   - A challenge is "incomplete" when `cumulative_total < expected_progress` (not caught up)
   - Deficit shown as `need X more to catch up`
   - **Silent** when all challenges are caught up (no message sent)
   - Per-challenge: only behind challenges appear in the reminder
   - Returns combined HTML message with motivational text
-- **Behavioral change (2026-02-06):** Previously reminders checked `today_total < daily_target` (daily activity). Now they check cumulative progress vs expected pace. This means a user who did a lot today but is still behind overall will still get a reminder, and a user who did nothing today but is ahead overall will NOT get a reminder.
+- Reminders depend on overall pace, not on today's activity: a user who did a lot today but is behind overall gets one, and a user who did nothing today but is ahead does not.
 - `send_evening_reminder()` (`app/services/workout_service.py`) - Sends reminders per user:
   - Iterates users with `is_reminder_active`, approved status, `telegram_chat_id`, and hour in `reminder_hours`
   - Atomic claim via `try_mark_hour_sent()` before send; clears claim on failure
@@ -660,10 +546,10 @@ The application includes an automated evening reminder system that sends Telegra
   - Falls back to `DEFAULT_REMINDER_HOURS` for sleep timing only when no active schedules exist
   - Sleeps until target time, then triggers `send_evening_reminder(hour)`
   - Handles errors gracefully with retry logic
-- Started automatically in `app/main.py` startup event
+- Started in the `lifespan` handler in `app/main.py`, unless `ENABLE_REMINDER_SCHEDULER=false`
 
 **Settings API:**
-- `GET /api/v1/settings` - Read current reminder settings (public)
+- `GET /api/v1/settings` - Read current reminder settings (requires `X-Telegram-User-Id`)
 - `PATCH /api/v1/settings` - Toggle `is_reminder_active` (requires API key)
 - Models: `SettingsOut`, `SettingsUpdate` (`src/api/models.py`)
 - Services: `get_settings()`, `update_settings()` (`src/api/services.py`)
@@ -778,7 +664,7 @@ The application displays visual indicators for challenge and daily completion st
 
 **Individual Challenge Completion:**
 - A challenge is "complete" when cumulative progress is on track or ahead of expected progress
-- Expected progress = `(target_total / total_days) * day_number` (or `daily_target * day_number` if daily_target is set)
+- Expected progress = `daily_target * day_number`, where `day_number` counts scheduled (non-exception) days
 - Complete when `cumulative_total >= expected_progress`
 - This means you need to catch up any deficit before a challenge is considered complete
 
@@ -872,16 +758,7 @@ The REST API returns the `is_daily_complete` flag in `ExerciseStatsOut`:
 
 ## Multi-User Support Architecture (Feature 0010)
 
-The application is being migrated from single-user to multi-user support. This section documents the architecture decisions and implementation patterns.
-
-### Phase Overview
-
-**Phase 1 - Data Layer (COMPLETE):** Django models `AppUser` and `UserSettings` with migrations
-**Phase 2 - Repository Layer (COMPLETE):** All repository methods accept optional `user_id` parameter
-**Phase 3 - REST API (COMPLETE):** `/api/v1/users` endpoints + `get_current_user` dependency
-**Phase 4 - Telegram Registration (COMPLETE):** Auto-registration + approval flow
-**Phase 5 - User-Scoped Operations (TODO):** Stats, logs, challenges scoped per user
-**Phase 6 - Testing & Docs (TODO):** Comprehensive tests + updated documentation
+Every user has their own exercise types, challenges, logs, stats, and settings. This section documents the architecture decisions and implementation patterns.
 
 ### Database Models
 
@@ -944,7 +821,7 @@ The `get_by_id()` and `delete()` methods verify user ownership when `user_id` is
 
 #### Authentication Dependency (`src/api/security.py`)
 - `get_current_user()` - Extracts `X-Telegram-User-Id` header, verifies user exists and is approved (403 if not)
-- `get_current_user_optional()` - Same but returns None if header missing (for public endpoints)
+- `get_current_user_optional()` - Same, but returns None when the header is missing or the user is unknown or not approved
 
 **Usage:**
 ```python
@@ -974,7 +851,7 @@ async def get_profile(current_user: AppUser = Depends(get_current_user)):
 
 ### Key Architectural Decisions
 
-1. **Optional user_id parameters:** All repository methods accept optional `user_id` to maintain backward compatibility during migration. Once user_id is required in models, we can gradually enforce it in services/routers.
+1. **`user_id` scoping:** User-facing functions in `src/api/services.py` require `user_id`. Repository methods still accept it as optional, and omitting it returns rows for all users, so always pass it when serving a user request.
 
 2. **Separate AppUser model:** We use a dedicated `AppUser` model instead of extending Django's `auth_user` to avoid custom auth migrations and keep user management clean.
 
@@ -984,34 +861,11 @@ async def get_profile(current_user: AppUser = Depends(get_current_user)):
 
 5. **Approval flow:** Users start in `pending` status and must be manually approved by admin. This prevents unauthorized access during beta.
 
-### Files to Update in Next Phases
-
-**Phase 4 - Telegram Integration:**
-- `app/routers/telegram.py` - Extract telegram_user_id from webhook
-- `app/services/workout_service.py` - Registration gating + user context
-- `app/config.py` - Add SUPERUSER_TELEGRAM_IDS config
-
-**Phase 5 - User-Scoped Operations:**
-- `src/api/services.py` - Thread user_id through all functions
-- `src/api/routers/*.py` - Add get_current_user dependency to endpoints
-- `app/services/reminder_scheduler.py` - Per-user reminder iteration
-
-**Phase 6 - Testing & Docs:**
-- `tests/api/conftest.py` - Add user fixtures
-- `README.md`, `docs/features/0010_*.md` - Update documentation
-- Comprehensive multi-user isolation tests
-
 ### Testing Notes
 
-During Phase 1-3, backward compatibility is maintained:
-- All 174 existing tests continue to pass
-- user_id parameters are optional
-- Legacy single-user queries work without user_id
-- Migration backfill ensures existing data is accessible
+Send the `X-Telegram-User-Id` header (`user_context_headers`, or `auth_and_user_headers` for writes). The `mock_repos` fixture resolves it to an approved test user.
 
-**For future tests:** Use `X-Telegram-User-Id` header for authenticated endpoints. Mock `get_current_user` in test fixtures to inject test users.
-
-### Telegram Registration Flow (Phase 4)
+### Telegram Registration Flow
 
 **Auto-Registration (`app/routers/telegram.py`, `app/services/workout_service.py`):**
 
@@ -1095,8 +949,7 @@ except ValueError as e:
 
 **Key Files:**
 - `src/core/validators.py` - Validation functions
-- `app/services/workout_service.py:706` - `/approve` command validation
-- `app/services/workout_service.py:765` - `/reject` command validation
+- `app/services/workout_service.py` - `/approve` and `/reject` command validation
 
 **Pitfall to Avoid:**
 Don't trust user input from Telegram commands without validation. Always validate Telegram IDs before using them in database queries, even when protected by permission checks.
@@ -1184,7 +1037,7 @@ When adding LLM-powered "create from prompt" endpoints, follow this pattern:
    - Takes `text`, a list of domain objects (e.g. exercise types), and contextual args (e.g. `today`)
    - Calls LLM with `response_format={"type": "json_object"}`, `temperature=0`
    - Returns a dict with `is_valid: bool` and `error_reason: str | null`
-   - On LLM exception, returns `{"is_valid": False, "error_reason": "AI parsing failed..."}`
+   - On timeout, API error, or invalid JSON, raises `LLMUnavailableError`
 
 2. **Import at module level** in `src/api/services.py`:
    - Import the LLM parser at the **top of the file** (not inside the function), so tests can patch it as `src.api.services.parse_challenge_prompt`
@@ -1200,8 +1053,8 @@ When adding LLM-powered "create from prompt" endpoints, follow this pattern:
 
 4. **Endpoint** in `src/api/routers/`:
    - Catches `SomethingNotFoundError` → 404 with available names in detail
+   - Catches `LLMUnavailableError` → 503
    - Catches `ValueError` → 400
-   - Catches generic `Exception` → 503 if LLM-related, else 400
 
 ### Test Patching
 

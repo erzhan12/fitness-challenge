@@ -75,9 +75,7 @@ jobs:
             ## Output Instructions
 
             1. Review all changed files in the PR thoroughly.
-            2. Post exactly ONE top-level comment using `gh pr comment` containing ALL findings.
-            3. Do NOT use `gh pr review` with inline comments.
-            4. Do NOT post multiple comments. Everything must be in a SINGLE `gh pr comment`.
+            2. Post all findings in one top-level comment with a single `gh pr comment` call, because the author copies the whole list into Claude Code at once. Do not post inline comments.
 
             ## Comment Format
 
@@ -122,7 +120,6 @@ jobs:
             - **CHANGES REQUESTED**: Any P0 issue exists, or multiple P1 issues that together pose a significant risk.
 
             ## Rules
-            - Everything in ONE `gh pr comment` call, no inline comments
             - Use exact file paths relative to repo root with line numbers from the diff
             - Each fix must be a specific actionable instruction, not vague advice
             - Use category tags: [SECURITY], [BUG], [PERFORMANCE], [QUALITY], [TESTING], [DOCS]
@@ -137,4 +134,4 @@ jobs:
           claude_args: |
             --model opus
             --effort high
-            --allowed-tools "Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review:*)"
+            --allowed-tools "Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

@@ -25,6 +25,9 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
    - `src/api/routers/logs.py` - Exercise log operations
    - `src/api/routers/stats.py` - Statistics and progress
    - `src/api/routers/workouts.py` - Workout parsing and AI features
+   - `src/api/routers/exception_days.py` - Challenge rest days
+   - `src/api/routers/settings.py` - Reminder settings
+   - `src/api/routers/users.py` - Registration, profiles, approval
 
 3. **Define Pydantic models** in `src/api/models.py`:
    - Request models (e.g., `ExerciseLogCreate`, `ChallengeUpdate`)
@@ -36,12 +39,12 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
    - Error cases (404, 400, 422)
    - Authentication/authorization (401, 403)
    - Edge cases (empty results, invalid input)
-   - Use mocking to avoid hitting real Supabase
+   - Use the `mock_repos` fixture so tests never reach a real database
 
 5. **Security and authentication**:
    - All POST/PATCH/DELETE endpoints MUST require API key authentication
-   - GET endpoints are public (read-only access)
-   - Use `require_api_key` dependency from `src/api/security.py`
+   - Endpoints that read or write user data, GETs included, require the `X-Telegram-User-Id` header via `get_current_user`
+   - Use the `verify_api_key` and `get_current_user` dependencies from `src/api/security.py`
 
 6. **OpenAPI documentation**:
    - Add `summary` and `description` to endpoints
@@ -52,34 +55,7 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
 
 ### Example Implementation:
 
-```python
-# In src/api/routers/challenges.py
-
-@router.patch(
-    "/challenges/{challenge_id}/archive",
-    response_model=ChallengeOut,
-    summary="Archive a challenge",
-    description="Marks a challenge as inactive/archived",
-    tags=["Challenges"],
-    responses={
-        200: {"description": "Challenge archived successfully"},
-        401: {"description": "Missing or invalid API key"},
-        404: {"description": "Challenge not found"},
-    }
-)
-async def archive_challenge(
-    challenge_id: int,
-    api_key: str = Depends(require_api_key)
-):
-    """
-    Archive a challenge by setting is_active to False.
-
-    - **challenge_id**: ID of the challenge to archive
-
-    Returns the updated challenge details.
-    """
-    return await services.archive_challenge(challenge_id)
-```
+Follow `update_existing_challenge` in `src/api/routers/challenges.py`: it has the decorator metadata, both auth dependencies, and the 404 handling.
 
 ### Exception: Internal Helpers
 
@@ -100,9 +76,14 @@ src/api/              # REST API layer
 └── routers/          # HTTP endpoint definitions
     ├── exercises.py
     ├── challenges.py
+    ├── exception_days.py
     ├── logs.py
     ├── stats.py
-    └── workouts.py
+    ├── workouts.py
+    ├── settings.py
+    └── users.py
+
+src/core/             # Django models, repositories, migrations, admin, validators
 
 app/                  # Telegram bot layer
 ├── main.py           # FastAPI app + router registration
@@ -136,24 +117,24 @@ app/                  # Telegram bot layer
 
 ### Mock Pattern
 ```python
-from unittest.mock import patch, Mock
-from tests.api.conftest import create_mock_query
+from tests.api.conftest import make_exercise_type_model
 
-def test_create_exercise_success(client, auth_headers, mock_exercise_type_data):
-    with patch("src.api.services.get_supabase") as mock_get_sb:
-        mock_sb = Mock()
-        mock_sb.table.return_value.insert.return_value = create_mock_query(
-            [mock_exercise_type_data]
-        )
-        mock_get_sb.return_value = mock_sb
+def test_create_exercise_success(
+    client, auth_and_user_headers, mock_repos, mock_exercise_type_data
+):
+    """Test successful creation of exercise type."""
+    mock_repos["exercise_type"].create.return_value = make_exercise_type_model(
+        mock_exercise_type_data
+    )
 
-        response = client.post(
-            "/api/v1/exercises",
-            json={...},
-            headers=auth_headers
-        )
+    response = client.post(
+        "/api/v1/exercises",
+        json={"name": "pushups", "display_name": "Push-ups", "emoji": "💪"},
+        headers=auth_and_user_headers,
+    )
 
-        assert response.status_code == 201
+    assert response.status_code == 201
+    assert response.json()["name"] == "pushups"
 ```
 
 ## Documentation
@@ -178,8 +159,8 @@ FastAPI automatically generates:
 When adding new endpoints:
 1. Create feature branch from `main`
 2. Implement endpoint + tests
-3. Run tests: `pytest tests/api/`
-4. Verify docs at `http://localhost:8000/docs`
+3. Run tests: `uv run pytest tests/api/`
+4. Verify docs at `http://localhost:8001/docs`
 5. Commit with descriptive message
 6. Create PR for review
 
