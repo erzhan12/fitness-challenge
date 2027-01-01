@@ -25,7 +25,7 @@ class TestListExceptionDays:
     """GET /api/v1/challenges/{id}/exception-days."""
 
     def test_list_returns_rows_ordered(
-        self, client, mock_repos, mock_challenge_data, user_context_headers
+        self, client, mock_repos, mock_challenge_data, auth_and_user_headers
     ):
         """GET returns the rows from the repo (no auth header required)."""
         # Owner check goes through the repo's user_id filter, simulated here.
@@ -35,7 +35,7 @@ class TestListExceptionDays:
         ]
 
         response = client.get(
-            "/api/v1/challenges/1/exception-days", headers=user_context_headers
+            "/api/v1/challenges/1/exception-days", headers=auth_and_user_headers
         )
 
         assert response.status_code == 200
@@ -46,11 +46,11 @@ class TestListExceptionDays:
         assert data[1]["date"] == "2026-04-25"
         assert data[1]["reason"] == ""
 
-    def test_list_empty(self, client, mock_repos, user_context_headers):
+    def test_list_empty(self, client, mock_repos, auth_and_user_headers):
         mock_repos["challenge_exception_day"].list_for_challenge.return_value = []
 
         response = client.get(
-            "/api/v1/challenges/1/exception-days", headers=user_context_headers
+            "/api/v1/challenges/1/exception-days", headers=auth_and_user_headers
         )
 
         assert response.status_code == 200

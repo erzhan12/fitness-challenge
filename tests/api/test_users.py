@@ -4,6 +4,8 @@ from datetime import datetime, timezone as dt_timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from src.core import setup_django
 
 setup_django()
@@ -89,7 +91,7 @@ def test_register_user_open_creates_user(client):
         mock_get_or_create_settings.assert_called_once_with(mock_user.id)
 
 
-def test_get_current_user_profile(client, user_context_headers):
+def test_get_current_user_profile(client, auth_and_user_headers):
     mock_user = _make_approved_user()
     mock_settings = SimpleNamespace(
         user_id=1,
@@ -108,7 +110,7 @@ def test_get_current_user_profile(client, user_context_headers):
         mock_get_user.return_value = mock_user
         mock_get_settings.return_value = mock_settings
 
-        response = client.get("/api/v1/users/me", headers=user_context_headers)
+        response = client.get("/api/v1/users/me", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         payload = response.json()
@@ -117,7 +119,7 @@ def test_get_current_user_profile(client, user_context_headers):
         assert payload["settings"]["is_workout_motivation_active"] is True
 
 
-def test_update_current_user_settings_disable_workout_motivation(client, user_context_headers):
+def test_update_current_user_settings_disable_workout_motivation(client, auth_and_user_headers):
     """PATCH /me/settings must carry is_workout_motivation_active to the repo.
 
     Guards the documented per-user toggle surface: without this, forgetting the
@@ -149,7 +151,7 @@ def test_update_current_user_settings_disable_workout_motivation(client, user_co
         response = client.patch(
             "/api/v1/users/me/settings",
             json={"is_workout_motivation_active": False},
-            headers=user_context_headers,
+            headers=auth_and_user_headers,
         )
 
         assert response.status_code == 200
@@ -160,7 +162,7 @@ def test_update_current_user_settings_disable_workout_motivation(client, user_co
         assert update_arg["is_workout_motivation_active"] is False
 
 
-def test_update_current_user_profile(client, user_context_headers):
+def test_update_current_user_profile(client, auth_and_user_headers):
     mock_user = _make_approved_user()
     updated_user = AppUserModel(
         id=1,
@@ -185,9 +187,89 @@ def test_update_current_user_profile(client, user_context_headers):
         response = client.patch(
             "/api/v1/users/me",
             json={"first_name": "Updated"},
-            headers=user_context_headers,
+            headers=auth_and_user_headers,
         )
 
         assert response.status_code == 200
         payload = response.json()
         assert payload["first_name"] == "Updated"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "/api/v1/users/me", None),
+        ("GET", "/api/v1/users/me/settings", None),
+        ("PATCH", "/api/v1/users/me/settings", {}),
+        ("PATCH", "/api/v1/users/me/settings", {"habit_reward_api_key": "hrk_test_value"}),
+    ],
+)
+def test_settings_responses_omit_habit_reward_api_key(
+    client, auth_and_user_headers, method, path, body
+):
+    """The Habit Reward key is write-only: accepted by PATCH, never returned."""
+    stored_settings = SimpleNamespace(
+        user_id=1,
+        telegram_chat_id=987654321,
+        is_reminder_active=True,
+        is_workout_motivation_active=True,
+        habit_reward_api_key="hrk_test_value",
+        habit_reward_habit_id=54,
+    )
+
+    with patch(
+        "src.api.security.app_user_repo.get_by_telegram_user_id",
+        new=AsyncMock(return_value=_make_approved_user()),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.get_by_user_id",
+        new=AsyncMock(return_value=stored_settings),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.get_or_create",
+        new=AsyncMock(return_value=stored_settings),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.update",
+        new=AsyncMock(return_value=stored_settings),
+    ) as mock_update:
+        response = client.request(method, path, json=body, headers=auth_and_user_headers)
+
+    assert response.status_code == 200
+    assert "habit_reward_api_key" not in response.text
+    assert "hrk_test_value" not in response.text
+    payload = response.json()
+    assert payload.get("settings", payload)["habit_reward_habit_id"] == 54
+    if body:
+        # The key must still reach the repository so the integration keeps working.
+        mock_update.assert_awaited_once_with(1, body)
+    else:
+        mock_update.assert_not_awaited()
+
+
+def test_clear_habit_reward_api_key(client, auth_and_user_headers):
+    """Sending null clears the stored key."""
+    cleared = SimpleNamespace(
+        user_id=1,
+        telegram_chat_id=None,
+        is_reminder_active=True,
+        is_workout_motivation_active=True,
+        habit_reward_api_key="",
+        habit_reward_habit_id=None,
+    )
+
+    with patch(
+        "src.api.security.app_user_repo.get_by_telegram_user_id",
+        new=AsyncMock(return_value=_make_approved_user()),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.get_or_create",
+        new=AsyncMock(return_value=cleared),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.update",
+        new=AsyncMock(return_value=cleared),
+    ) as mock_update:
+        response = client.patch(
+            "/api/v1/users/me/settings",
+            json={"habit_reward_api_key": None},
+            headers=auth_and_user_headers,
+        )
+
+    assert response.status_code == 200
+    mock_update.assert_awaited_once_with(1, {"habit_reward_api_key": ""})

@@ -28,7 +28,7 @@ async def get_settings(
       appended to workout-log replies (does not affect evening reminders)
     - **telegram_chat_id**: Telegram chat ID where reminders are sent (if configured)
 
-    Requires X-Telegram-User-Id header.
+    Requires API key authentication and the X-Telegram-User-Id header.
     """
     return await services.get_settings(user_id=current_user.id)
 

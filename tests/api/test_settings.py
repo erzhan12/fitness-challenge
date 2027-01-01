@@ -21,7 +21,7 @@ def _make_mock_user(telegram_user_id: int = 123456789) -> AppUserModel:
 class TestGetSettings:
     """Tests for GET /api/v1/settings endpoint."""
 
-    def test_get_settings_success(self, client, user_context_headers):
+    def test_get_settings_success(self, client, auth_and_user_headers):
         """Test successful retrieval of settings."""
         # Mock the repository
         mock_settings = UserSettingsModel(
@@ -37,7 +37,7 @@ class TestGetSettings:
             mock_get_user.return_value = mock_user
             mock_get.return_value = mock_settings
 
-            response = client.get("/api/v1/settings", headers=user_context_headers)
+            response = client.get("/api/v1/settings", headers=auth_and_user_headers)
 
             assert response.status_code == 200
             data = response.json()
@@ -45,7 +45,7 @@ class TestGetSettings:
             assert data["is_workout_motivation_active"] is True
             assert data["telegram_chat_id"] == 123456789
 
-    def test_get_settings_no_chat_id(self, client, user_context_headers):
+    def test_get_settings_no_chat_id(self, client, auth_and_user_headers):
         """Test settings retrieval when chat_id is not set."""
         mock_settings = UserSettingsModel(
             user_id=1,
@@ -59,7 +59,7 @@ class TestGetSettings:
             mock_get_user.return_value = mock_user
             mock_get.return_value = mock_settings
 
-            response = client.get("/api/v1/settings", headers=user_context_headers)
+            response = client.get("/api/v1/settings", headers=auth_and_user_headers)
 
             assert response.status_code == 200
             data = response.json()

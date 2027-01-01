@@ -1,5 +1,6 @@
 """Tests for API security and authentication."""
 
+import re
 from unittest.mock import AsyncMock, patch
 
 from tests.api.conftest import make_challenge_model, make_exercise_type_model, make_log_model, make_user_stats_model
@@ -164,68 +165,94 @@ class TestValidAuthentication:
 class TestPublicEndpoints:
     """Tests for endpoints that don't require authentication."""
 
-    def test_list_exercises_public(self, client, mock_repos, user_context_headers):
-        """GET /exercises is publicly accessible."""
-        mock_repos["exercise_type"].get_all.return_value = []
-        response = client.get("/api/v1/exercises", headers=user_context_headers)
-        assert response.status_code == 200
-
-    def test_get_exercise_public(self, client, mock_repos, mock_exercise_type_data, user_context_headers):
-        """GET /exercises/{id} is publicly accessible."""
-        mock_repos["exercise_type"].get_by_id.return_value = make_exercise_type_model(
-            mock_exercise_type_data
-        )
-        response = client.get("/api/v1/exercises/1", headers=user_context_headers)
-        assert response.status_code == 200
-
-    def test_list_challenges_public(self, client, mock_repos, user_context_headers):
-        """GET /challenges is publicly accessible."""
-        mock_repos["challenge"].get_all.return_value = []
-        response = client.get("/api/v1/challenges", headers=user_context_headers)
-        assert response.status_code == 200
-
-    def test_get_challenge_public(self, client, mock_repos, mock_challenge_data, user_context_headers):
-        """GET /challenges/{id} is publicly accessible."""
-        mock_repos["challenge"].get_by_id.return_value = make_challenge_model(
-            mock_challenge_data
-        )
-        response = client.get("/api/v1/challenges/1", headers=user_context_headers)
-        assert response.status_code == 200
-
-    def test_list_logs_public(self, client, mock_repos, user_context_headers):
-        """GET /logs is publicly accessible."""
-        mock_repos["log"].get_all.return_value = ([], 0)
-        response = client.get("/api/v1/logs", headers=user_context_headers)
-        assert response.status_code == 200
-
-    def test_get_log_public(
-        self, client, mock_repos, mock_log_data, mock_exercise_type_data, user_context_headers
-    ):
-        """GET /logs/{id} is publicly accessible."""
-        ex = make_exercise_type_model(mock_exercise_type_data)
-        log = make_log_model(mock_log_data, exercise_type=ex)
-        mock_repos["log"].get_by_id.return_value = log
-        response = client.get("/api/v1/logs/123", headers=user_context_headers)
-        assert response.status_code == 200
-
-    def test_stats_exercises_public(self, client, mock_repos, user_context_headers):
-        """GET /stats/exercises is publicly accessible."""
-        mock_repos["exercise_type"].get_all.return_value = []
-        response = client.get("/api/v1/stats/exercises", headers=user_context_headers)
-        assert response.status_code == 200
-
-    def test_stats_summary_public(self, client, mock_repos, user_context_headers):
-        """GET /stats/summary is publicly accessible."""
-        mock_repos["user_stats"].get_all.return_value = []
-        mock_repos["log"].get_all.return_value = ([], 0)
-        response = client.get("/api/v1/stats/summary", headers=user_context_headers)
-        assert response.status_code == 200
-
     def test_health_check_public(self, client):
         """GET / (health check) is publicly accessible."""
         response = client.get("/")
         assert response.status_code == 200
         assert response.json()["status"] == "ok"
+
+
+class TestUserScopedEndpoints:
+    """User-scoped endpoints need an API key; the user header alone is not enough."""
+
+    def test_list_exercises_with_api_key(self, client, mock_repos, auth_and_user_headers):
+        """GET /exercises works with an API key and user header."""
+        mock_repos["exercise_type"].get_all.return_value = []
+        response = client.get("/api/v1/exercises", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_get_exercise_with_api_key(self, client, mock_repos, mock_exercise_type_data, auth_and_user_headers):
+        """GET /exercises/{id} works with an API key and user header."""
+        mock_repos["exercise_type"].get_by_id.return_value = make_exercise_type_model(
+            mock_exercise_type_data
+        )
+        response = client.get("/api/v1/exercises/1", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_list_challenges_with_api_key(self, client, mock_repos, auth_and_user_headers):
+        """GET /challenges works with an API key and user header."""
+        mock_repos["challenge"].get_all.return_value = []
+        response = client.get("/api/v1/challenges", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_get_challenge_with_api_key(self, client, mock_repos, mock_challenge_data, auth_and_user_headers):
+        """GET /challenges/{id} works with an API key and user header."""
+        mock_repos["challenge"].get_by_id.return_value = make_challenge_model(
+            mock_challenge_data
+        )
+        response = client.get("/api/v1/challenges/1", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_list_logs_with_api_key(self, client, mock_repos, auth_and_user_headers):
+        """GET /logs works with an API key and user header."""
+        mock_repos["log"].get_all.return_value = ([], 0)
+        response = client.get("/api/v1/logs", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_get_log_with_api_key(
+        self, client, mock_repos, mock_log_data, mock_exercise_type_data, auth_and_user_headers
+    ):
+        """GET /logs/{id} works with an API key and user header."""
+        ex = make_exercise_type_model(mock_exercise_type_data)
+        log = make_log_model(mock_log_data, exercise_type=ex)
+        mock_repos["log"].get_by_id.return_value = log
+        response = client.get("/api/v1/logs/123", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_stats_exercises_with_api_key(self, client, mock_repos, auth_and_user_headers):
+        """GET /stats/exercises works with an API key and user header."""
+        mock_repos["exercise_type"].get_all.return_value = []
+        response = client.get("/api/v1/stats/exercises", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_stats_summary_with_api_key(self, client, mock_repos, auth_and_user_headers):
+        """GET /stats/summary works with an API key and user header."""
+        mock_repos["user_stats"].get_all.return_value = []
+        mock_repos["log"].get_all.return_value = ([], 0)
+        response = client.get("/api/v1/stats/summary", headers=auth_and_user_headers)
+        assert response.status_code == 200
+
+    def test_every_user_scoped_route_requires_api_key(
+        self, client, mock_repos, user_context_headers
+    ):
+        """No /api/v1 route except registration works without an API key."""
+        checked = 0
+        for path, methods in client.get("/openapi.json").json()["paths"].items():
+            if not path.startswith("/api/v1"):
+                continue
+            url = re.sub(r"\{[^}]+\}", "1", path)
+            for method in methods:
+                if (method, path) == ("post", "/api/v1/users"):
+                    continue
+                for headers, expected in (
+                    (user_context_headers, 401),
+                    ({**user_context_headers, "Authorization": "Bearer wrong"}, 403),
+                ):
+                    response = client.request(method, url, headers=headers)
+                    assert response.status_code == expected, (method, path)
+                checked += 1
+        assert checked > 20
+        mock_repos["app_user"].get_by_telegram_user_id.assert_not_awaited()
 
 
 class TestAdminJobsAuth:
