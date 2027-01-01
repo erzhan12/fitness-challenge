@@ -7,7 +7,7 @@ Branch: `feature/0019-habit-reward-rest-days`
 
 ## External review trail
 
-**Engines:** OpenAI codex (`codex exec --sandbox read-only`) and Cursor agent (`agent -p --mode ask`), run independently against the same prompt built from `commands/code_review.md`.
+**Engines:** OpenAI codex (`codex exec --sandbox read-only`) and Cursor agent (`agent -p --mode ask`), run independently against the same prompt built from `.claude/commands/review-feature.md`.
 
 **Rounds:** 1
 

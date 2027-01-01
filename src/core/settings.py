@@ -5,7 +5,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Database:
 # - Dev default: SQLite at `data/db.sqlite3`
-# - Prod: Postgres via `DATABASE_URL` (habit_reward-style)
+# - Prod: SQLite at /app/data/db.sqlite3 via `DATABASE_URL`; a Postgres URL also works
 DATABASE_URL = os.environ.get("DATABASE_URL")
 if DATABASE_URL:
     import dj_database_url
