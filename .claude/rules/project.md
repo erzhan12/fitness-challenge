@@ -10,7 +10,7 @@ These are non-obvious conventions that can't be inferred from code alone.
 
 **REST API**: All new business logic MUST have a `/api/v1/` endpoint. See `.claude/CODE_RULES.md` for full convention.
 
-**API Security**: Dependencies live in `src/api/security.py`. POST/PATCH/DELETE require the API key (`verify_api_key`). Endpoints that read or write user data, GETs included, also require the `X-Telegram-User-Id` header (`get_current_user`).
+**API Security**: Dependencies live in `src/api/security.py`. POST/PATCH/DELETE require the API key (`verify_api_key`). Send the API key and the `X-Telegram-User-Id` header to every user-scoped endpoint, GETs included; the header selects the user (`get_current_user`).
 
 **Telegram bot**: Webhook-based. Handlers in `app/routers/`, services in `app/services/`.
 

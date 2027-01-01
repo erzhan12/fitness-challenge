@@ -47,7 +47,7 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
 
 5. **Security and authentication**:
    - All POST/PATCH/DELETE endpoints MUST require API key authentication
-   - Endpoints that read or write user data, GETs included, require the `X-Telegram-User-Id` header via `get_current_user`
+   - User-scoped endpoints, GETs included, take both the API key and the `X-Telegram-User-Id` header, which selects the user (`get_current_user`)
    - Use the `verify_api_key` and `get_current_user` dependencies from `src/api/security.py`
 
 6. **OpenAPI documentation**:
@@ -193,7 +193,7 @@ uv run pytest tests/api/test_exercises.py
 
 | HTTP Method | Authentication Required | Notes |
 |-------------|------------------------|-------|
-| GET | User header only | `X-Telegram-User-Id`; the admin reads `GET /users` and `GET /users/{user_id}` need the API key instead |
+| GET | ✅ Yes | Send the API key and `X-Telegram-User-Id`; the admin reads `GET /users` and `GET /users/{user_id}` need only the API key |
 | POST | ✅ Yes | Creating resources |
 | PATCH | ✅ Yes | Updating resources |
 | PUT | ✅ Yes | Replacing resources |
@@ -549,8 +549,8 @@ The application includes an automated evening reminder system that sends Telegra
 - Started in the `lifespan` handler in `app/main.py`, unless `ENABLE_REMINDER_SCHEDULER=false`
 
 **Settings API:**
-- `GET /api/v1/settings` - Read current reminder settings (requires `X-Telegram-User-Id`)
-- `PATCH /api/v1/settings` - Toggle `is_reminder_active` (requires API key)
+- `GET /api/v1/settings` - Read current reminder settings (send API key + `X-Telegram-User-Id`)
+- `PATCH /api/v1/settings` - Toggle `is_reminder_active` (send API key + `X-Telegram-User-Id`)
 - Models: `SettingsOut`, `SettingsUpdate` (`src/api/models.py`)
 - Services: `get_settings()`, `update_settings()` (`src/api/services.py`)
 - Router: `src/api/routers/settings.py`
@@ -831,9 +831,9 @@ async def get_profile(current_user: AppUser = Depends(get_current_user)):
 
 #### Users Router (`src/api/routers/users.py`)
 - `POST /api/v1/users` - Register (auto-pending)
-- `GET /api/v1/users/me` - Get profile + settings (requires X-Telegram-User-Id header)
-- `PATCH /api/v1/users/me` - Update profile (requires X-Telegram-User-Id header)
-- `GET/PATCH /api/v1/users/me/settings` - Settings management (requires X-Telegram-User-Id header)
+- `GET /api/v1/users/me` - Get profile + settings (send API key + X-Telegram-User-Id header)
+- `PATCH /api/v1/users/me` - Update profile (send API key + X-Telegram-User-Id header)
+- `GET/PATCH /api/v1/users/me/settings` - Settings management (send API key + X-Telegram-User-Id header)
 - `GET /api/v1/users` - Admin: list all users (requires API key)
 - `POST /api/v1/users/{id}/approve` - Admin: approve user (requires API key)
 - `POST /api/v1/users/{id}/reject` - Admin: reject user (requires API key)
@@ -863,7 +863,7 @@ async def get_profile(current_user: AppUser = Depends(get_current_user)):
 
 ### Testing Notes
 
-Send the `X-Telegram-User-Id` header (`user_context_headers`, or `auth_and_user_headers` for writes). The `mock_repos` fixture resolves it to an approved test user.
+Send the API key and the `X-Telegram-User-Id` header on user-scoped requests, reads included (`auth_and_user_headers`). The `mock_repos` fixture resolves it to an approved test user.
 
 ### Telegram Registration Flow
 
@@ -1020,7 +1020,7 @@ A simple check-then-mark pattern is non-atomic: two concurrent requests could bo
 - `src/core/models.py` - `UserSettings.habit_reward_api_key`, `habit_reward_habit_id`, `last_habit_reward_sent_date`
 - `src/core/repositories.py` - `UserSettingsRepository.try_claim_habit_reward_date`, `clear_habit_reward_claim`
 - `src/api/routers/logs.py` - REST API trigger after log creation
-- `src/api/models.py` - `UserSettingsOut`/`UserSettingsUpdate` include habit reward fields
+- `src/api/models.py` - `UserSettingsUpdate` accepts the habit reward fields
 - `tests/services/test_habit_reward_client.py` - Unit tests
 
 **Last Updated:** Fixed REST API to check all challenges complete before sending; added atomic claim pattern (2026-02-03)

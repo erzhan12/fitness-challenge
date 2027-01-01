@@ -43,7 +43,7 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
 
 5. **Security and authentication**:
    - All POST/PATCH/DELETE endpoints MUST require API key authentication
-   - Endpoints that read or write user data, GETs included, require the `X-Telegram-User-Id` header via `get_current_user`
+   - User-scoped endpoints, GETs included, take both the API key and the `X-Telegram-User-Id` header, which selects the user (`get_current_user`)
    - Use the `verify_api_key` and `get_current_user` dependencies from `src/api/security.py`
 
 6. **OpenAPI documentation**:
