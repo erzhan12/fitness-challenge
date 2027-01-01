@@ -221,5 +221,5 @@ The workflow `.github/workflows/deploy.yml` runs on push to `main`.
 *   `LLM_MODEL`
 *   `SUPABASE_URL`
 *   `SUPABASE_KEY`
-*   `ADMIN_API_KEY`
+*   `ADMIN_API_KEY` (required for the REST API and `/jobs`; if blank, they reject every request with 403)
 *   `TARGET_CHAT_ID` (Optional)

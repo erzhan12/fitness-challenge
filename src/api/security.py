@@ -5,7 +5,9 @@ Uses API key authentication via the Authorization header.
 Supports user context via X-Telegram-User-Id header for multi-user operations.
 """
 
+import hmac
 from typing import Optional
+
 from fastapi import Depends, HTTPException, Security, Header, status
 from fastapi.security import APIKeyHeader
 from app.config import settings
@@ -18,6 +20,17 @@ api_key_header = APIKeyHeader(
     auto_error=False,
     description="API key for authentication. Use 'Bearer <key>' or just '<key>'",
 )
+
+
+def is_valid_api_key(token: str) -> bool:
+    """Check a token against ADMIN_API_KEY.
+
+    A blank ADMIN_API_KEY means the key is not configured, so nothing matches.
+    """
+    expected = settings.ADMIN_API_KEY.strip()
+    if not expected:
+        return False
+    return hmac.compare_digest(token.strip().encode(), expected.encode())
 
 
 async def verify_api_key(key: str = Security(api_key_header)) -> str:
@@ -41,7 +54,7 @@ async def verify_api_key(key: str = Security(api_key_header)) -> str:
     # Allow "Bearer <key>" or just "<key>"
     token = key.replace("Bearer ", "").strip()
 
-    if token != settings.ADMIN_API_KEY:
+    if not is_valid_api_key(token):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid API key",
@@ -65,7 +78,7 @@ async def verify_api_key_optional(
 
     token = key.replace("Bearer ", "").strip()
 
-    if token != settings.ADMIN_API_KEY:
+    if not is_valid_api_key(token):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid API key",

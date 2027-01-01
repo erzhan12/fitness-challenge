@@ -3,8 +3,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Security
 from fastapi.security import APIKeyHeader
 
-from app.config import settings
 from app.services.workout_service import check_daily_reminders
+from src.api.security import is_valid_api_key
 from src.core.repositories import app_settings_repo
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
@@ -17,7 +17,7 @@ async def verify_admin_key(key: str = Security(api_key_header)):
         raise HTTPException(status_code=403, detail="Missing API Key")
     # Allow "Bearer <key>" or just "<key>"
     token = key.replace("Bearer ", "")
-    if token != settings.ADMIN_API_KEY:
+    if not is_valid_api_key(token):
         raise HTTPException(status_code=403, detail="Invalid API Key")
     return token
 
