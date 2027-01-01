@@ -78,7 +78,7 @@ def parse_workout_message(text: str, exercise_types: List[ExerciseType], default
     1. If the user provides a number without an exercise name, default to '{default_exercise_name}'.
     2. For time-based exercises (like plank), 'count' should be the display value (e.g. minutes), and 'duration_seconds' must be the total seconds.
        - If user says "2 min plank", count=2, duration_seconds=120.
-       - If user says "90 sec plank", count=1 (rounded min is okay for display) or 1.5, duration_seconds=90.
+       - If user says "90 sec plank", count=1, duration_seconds=90. Round count down to a whole minute, with a minimum of 1.
     3. For rep-based exercises, 'count' is the number of reps, 'duration_seconds' is null.
     4. Handle multiple exercises in one message (e.g., "20 pushups and 30 squats").
     5. VALIDATION: The 'count' field MUST be a positive integer greater than 0. If the user provides 0, 0.0, 0.1, or any value <= 0, set is_valid to false and return error_reason: "Count must be greater than 0 and should be an integer."
@@ -205,7 +205,8 @@ Rules:
    - "every weekday" / "weekdays only" → exception_weekdays = [6, 7] (Sat/Sun)
    - "weekends only" → exception_weekdays = [1, 2, 3, 4, 5] (Mon-Fri)
    - "every Mon/Wed/Fri" → exception_weekdays for the OTHER days [2, 4, 6, 7]
-   - "except Easter Monday" / "skip Apr 20" → exception_dates = ["2026-04-20"]
+   - "skip Apr 20" → exception_dates = ["YYYY-04-20"], using the year that falls inside the challenge.
+     Resolve named days such as "Easter Monday" to their date in that year.
    ISO weekday convention: 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, 7=Sun.
    exception_weekdays = the days that should NOT count toward the daily target.
    exception_dates = explicit one-off dates the user wants to skip (ISO format).

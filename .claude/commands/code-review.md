@@ -1,6 +1,6 @@
 Review the changed files in this branch (or staged/unstaged changes if on main). Use `git diff` to identify what changed, then review each file thoroughly.
 
-For each file, run 5 parallel subagents — one per category below. Each subagent should read the changed files and report findings as a bullet list. Only report actual issues, not generic advice.
+Cover every category below. Review a small diff yourself in one pass. Use subagents only when the change is large enough to split into independent parts (for example, unrelated modules), and give each one its own part. Report findings as a bullet list with only actual issues, not generic advice.
 
 ## 1. Code Quality
 - Violations of DRY, single responsibility, or existing patterns in this codebase
@@ -27,10 +27,10 @@ For each file, run 5 parallel subagents — one per category below. Each subagen
 
 ## 5. Documentation
 - Public API changes without docstring updates
-- New environment variables or config not documented in `rules/project.md`
+- New environment variables or config not documented in `.claude/rules/project.md`
 - Breaking changes that need migration notes
 
-After all subagents complete, compile a single summary:
+Finish with a single summary:
 - **Critical**: Must fix before merge (security, data loss, crashes)
 - **Warning**: Should fix (bugs, performance, missing tests)
 - **Suggestion**: Nice to have (readability, minor improvements)

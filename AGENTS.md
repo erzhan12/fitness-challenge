@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Telegram bot + REST API for fitness challenges. Users log workouts, track progress, and compete in group challenges. Built with FastAPI, Supabase, and python-telegram-bot.
+Telegram bot + REST API for fitness challenges. Users log workouts, track progress, and compete in group challenges. Built with FastAPI and the Django ORM; the bot calls the Telegram Bot API directly over httpx.
 
 Read `tasks/lessons.md` at session start.
 
 ## Rules
 
-Development invariants live in `.claude/rules/`. [RULES.md](RULES.md) is the index. Codex and Cursor do not load these files by path, so read the file for the area you change:
+Development invariants live in `.claude/rules/`. Codex and Cursor do not load these files by path, so read the file for the area you change. [RULES.md](RULES.md) is the long-form reference: read the section for the feature you change (reminders, multi-user, Habit Reward, LLM parsing).
 
 | Area | Rule file |
 | --- | --- |
