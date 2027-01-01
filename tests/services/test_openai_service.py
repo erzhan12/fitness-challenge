@@ -7,7 +7,11 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from app.models import ExerciseType
-from app.services.openai_service import parse_challenge_prompt, LLMUnavailableError
+from app.services.openai_service import (
+    LLMUnavailableError,
+    generate_motivational_response,
+    parse_challenge_prompt,
+)
 
 
 def _make_exercise(name="pushups", display="Push-ups", aliases=None):
@@ -242,3 +246,27 @@ class TestParseChallengePrompt:
         call_kwargs = mock_create.call_args[1]
         assert call_kwargs["temperature"] == 0
         assert call_kwargs["response_format"] == {"type": "json_object"}
+
+
+class TestGenerateMotivationalResponse:
+    """Tests for generate_motivational_response()."""
+
+    STATS = {"status": "behind", "today_total": 25, "day_number": 4}
+    CREATE = "app.services.openai_service.client.chat.completions.create"
+
+    def test_prompt_has_stats_and_no_streak(self):
+        response = Mock(choices=[Mock(message=Mock(content=" Nice. "))])
+        with patch(self.CREATE, return_value=response) as mock_create:
+            assert generate_motivational_response("Push-ups", self.STATS) == "Nice."
+
+        system, user = [m["content"] for m in mock_create.call_args.kwargs["messages"]]
+        assert "one short, witty sentence" in system
+        assert "Status: behind" in user
+        assert "Today's Count: 25" in user
+        assert "Challenge Day: 4" in user
+        assert "Streak" not in user
+
+    def test_llm_error_returns_fallback(self):
+        with patch(self.CREATE, side_effect=RuntimeError("down")):
+            result = generate_motivational_response("Push-ups", self.STATS)
+        assert result == "Keep crushing it! 💪"

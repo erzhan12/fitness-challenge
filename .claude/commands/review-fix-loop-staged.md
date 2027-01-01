@@ -6,7 +6,7 @@ Run `git diff --staged --name-only` to get staged files. If nothing is staged, f
 
 Save the file list — it stays fixed for all iterations.
 
-If the list came from staged files, also run `git diff --name-only` and note which of them already had unstaged changes. Do not edit those files: review only their staged version (`git diff --staged -- <file>`) in every iteration.
+If the list came from staged files, also run `git diff --name-only` and note which of them already had unstaged changes. Do not edit those files: review only their staged version (`git diff --staged -- <file>` and `git show :<file>`) in every iteration.
 
 ## Step 2: Review loop (max 3 iterations)
 

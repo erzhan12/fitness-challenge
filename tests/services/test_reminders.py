@@ -440,7 +440,7 @@ class TestComputeEveningReminder:
                 )
 
                 with patch("app.services.workout_service.generate_reminder_motivation") as mock_llm:
-                    mock_llm.return_value = "Time for some yoga!"
+                    mock_llm.return_value = "You <3 yoga & rest!"
 
                     should_send, message, count = await compute_evening_reminder(
                         date.today(), 21, user_id=1
@@ -451,6 +451,8 @@ class TestComputeEveningReminder:
                     assert "Yoga" in message
                     assert "50/100" in message
                     assert "need 50 more" in message
+                    # LLM text goes into an HTML message.
+                    assert "<i>You &lt;3 yoga &amp; rest!</i>" in message
 
     @pytest.mark.asyncio
     async def test_challenge_with_small_daily_target_caught_up(self):

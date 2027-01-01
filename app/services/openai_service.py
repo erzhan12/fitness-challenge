@@ -364,6 +364,9 @@ def generate_motivational_response(exercise_name: str, stats: Dict[str, Any]) ->
     """
     Generates a short, witty, exercise-aware comment.
     stats includes: today_total, day_number, status ('ahead', 'behind', 'on_track')
+
+    Returns one sentence from the LLM, or a fixed fallback when the call fails.
+    The text is not HTML-escaped: escape it before sending it to Telegram.
     """
 
     system_prompt = """
