@@ -363,12 +363,12 @@ Schema:
 def generate_motivational_response(exercise_name: str, stats: Dict[str, Any]) -> str:
     """
     Generates a short, witty, exercise-aware comment.
-    stats includes: today_total, target_total, day_number, status ('ahead', 'behind', 'on_track'), streak
+    stats includes: today_total, day_number, status ('ahead', 'behind', 'on_track')
     """
 
     system_prompt = """
     You are a sarcastic but kind fitness coach bot.
-    Generate a VERY SHORT (1-2 sentences max) witty comment based on the user's progress.
+    Generate one short, witty sentence about the user's progress.
     Tone: Playful, slightly judging but encouraging.
     """
 
@@ -377,9 +377,6 @@ def generate_motivational_response(exercise_name: str, stats: Dict[str, Any]) ->
     Status: {stats.get("status")}
     Today's Count: {stats.get("today_total")}
     Challenge Day: {stats.get("day_number")}
-    Streak: {stats.get("streak")}
-
-    Write a one-liner.
     """
 
     try:

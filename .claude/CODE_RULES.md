@@ -42,7 +42,7 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
    - Use the `mock_repos` fixture so tests never reach a real database
 
 5. **Security and authentication**:
-   - All POST/PATCH/DELETE endpoints MUST require API key authentication
+   - All POST/PATCH/DELETE endpoints MUST require API key authentication, except registration (`POST /users`)
    - User-scoped endpoints, GETs included, take both the API key and the `X-Telegram-User-Id` header, which selects the user (`get_current_user`)
    - Use the `verify_api_key` and `get_current_user` dependencies from `src/api/security.py`
 

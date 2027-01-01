@@ -1294,7 +1294,6 @@ async def process_incoming_message(
                         "status": stats["status"],
                         "today_total": stats["today_total"],
                         "day_number": stats["day_number"],
-                        "streak": "N/A",
                     },
                 )
                 witty_comments.append(comment)

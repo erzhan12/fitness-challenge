@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Telegram bot + REST API for fitness challenges. Users log workouts, track progress, and compete in group challenges. Built with FastAPI and the Django ORM; the bot calls the Telegram Bot API directly over httpx.
+Telegram bot + REST API for fitness challenges. Users log workouts and track progress on their own challenges. Built with FastAPI and the Django ORM; the bot calls the Telegram Bot API directly over httpx.
 
 Read `tasks/lessons.md` at session start.
 

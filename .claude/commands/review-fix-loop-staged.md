@@ -12,7 +12,7 @@ For each iteration:
 
 ### 2a. Run code review
 
-Read the changed files and the full diff (`git diff --staged` or `git diff HEAD`, matching step 1) and cover every category below. Use subagents only when the change is large enough to split into independent parts. Only report actual issues, not generic advice.
+Read the changed files and the full diff (iteration 1: `git diff --staged` or `git diff HEAD`, matching step 1; later iterations: `git diff HEAD -- <file list>`, because fixes are not staged) and cover every category below. Use subagents only when the change is large enough to split into independent parts. Only report actual issues, not generic advice.
 
 **Categories:**
 
@@ -32,7 +32,7 @@ Classify each finding:
 ### 2c. Decision
 
 - If **no CRITICAL issues**: break out of loop
-- If **CRITICAL issues found** and iteration < 3: fix ALL critical issues in the code, then continue to next iteration (re-review the same file list)
+- If **CRITICAL issues found** and iteration < 3: fix ALL critical issues in the code, leave the fixes unstaged so the user can review them, then continue to next iteration (re-review the same file list)
 - If **iteration 3 reached** and criticals remain: break out of loop and flag for manual review
 
 ## Step 3: Final summary
@@ -48,9 +48,11 @@ Print a structured summary:
 **Warnings:** (list each with file:line)
 **Info:** (list each with file:line)
 
+**Unstaged fixes:** (list files the loop changed, or none)
+
 **Result:** Ready to commit / Manual review needed
 ```
 
-Use "Ready to commit" if zero criticals remain. Use "Manual review needed" if criticals persist after 3 iterations.
+Use "Ready to commit" if zero criticals remain; if the loop changed files, say that they must be staged first. Use "Manual review needed" if criticals persist after 3 iterations.
 
 Warnings and info items should be listed for awareness but do NOT block the result.

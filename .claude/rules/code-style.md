@@ -1,7 +1,7 @@
 # Code Style & Guardrails
 
 ## Workflow
-1. Plan first — describe approach and wait for approval
+1. For a new feature, a schema or API change, or unclear requirements, describe the approach and wait for approval. Otherwise start, and say what you changed
 2. If >3 files affected, break into smaller tasks
 3. Track work in GitHub Issues, as described in `AGENTS.md`
 4. After writing code, list what could break and suggest tests
@@ -14,7 +14,7 @@
 - API tests mock the repositories with the `mock_repos` fixture from `tests/api/conftest.py`; tests that need real SQL use `@pytest.mark.django_db` (in-memory SQLite)
 
 ## Safety Rules
-- Never overwrite existing files without confirmation; create `.bak` backup if risky
+- Editing files tracked by git needs no confirmation. Ask before overwriting or deleting anything git cannot restore: untracked files, `.env`, and databases under `data/`
 - No `rm`, `del`, `rmdir`, or `rm -rf` without explicit approval
 - Package installs: explain what, why, and impact before proceeding
 - Database migrations: always confirm before running; never drop tables without approval

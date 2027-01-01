@@ -46,7 +46,7 @@ You MUST also create a corresponding REST API endpoint under `/api/v1/`.
    - Use the `mock_repos` fixture so tests never reach a real database
 
 5. **Security and authentication**:
-   - All POST/PATCH/DELETE endpoints MUST require API key authentication
+   - All POST/PATCH/DELETE endpoints MUST require API key authentication, except registration (`POST /users`)
    - User-scoped endpoints, GETs included, take both the API key and the `X-Telegram-User-Id` header, which selects the user (`get_current_user`)
    - Use the `verify_api_key` and `get_current_user` dependencies from `src/api/security.py`
 
@@ -194,7 +194,7 @@ uv run pytest tests/api/test_exercises.py
 | HTTP Method | Authentication Required | Notes |
 |-------------|------------------------|-------|
 | GET | ✅ Yes | Send the API key and `X-Telegram-User-Id`; the admin reads `GET /users` and `GET /users/{user_id}` need only the API key |
-| POST | ✅ Yes | Creating resources |
+| POST | ✅ Yes | Creating resources; the exception is registration, `POST /users` |
 | PATCH | ✅ Yes | Updating resources |
 | PUT | ✅ Yes | Replacing resources |
 | DELETE | ✅ Yes | Deleting resources |
@@ -567,13 +567,6 @@ The application includes an automated evening reminder system that sends Telegra
 - `UserSettingsAdmin`: editable `reminder_hours`, `is_reminder_active`, `telegram_chat_id`; readonly `last_reminder_sent_dates`
 - `AppSettingsAdmin`: `is_registration_open` only
 
-**Deploy — Migration 0011 pre-deploy gate:**
-- `0011_per_user_reminder_cutover.py` drops the legacy `AppSettings` reminder columns. If prod has a non-null `AppSettings.telegram_chat_id` but no `AppUser(telegram_user_id=0)` row, `cutover_reminders()` raises `ReminderCutoverBlocked` and the migration fails — since deploy runs `set -eu` (stop old container → migrate → start new), this leaves the app down with no old container to roll back to.
-- **Before deploying this migration**, check prod for that combination and, if found, resolve it first via one of the two recovery paths documented in the migration's `ReminderCutoverBlocked` message:
-  1. Create the legacy `AppUser(telegram_user_id=0, ...)` with `UserSettings.telegram_chat_id` set to the global chat id, or
-  2. Map the global chat id onto an existing approved user's `UserSettings.telegram_chat_id` and null out `AppSettings.telegram_chat_id`.
-- Only after one of those is applied (or confirmed not needed) is it safe to deploy.
-
 ### Files
 - **Models:** `src/core/models.py` (UserSettings, AppSettings)
 - **Repositories:** `src/core/repositories.py` (UserSettingsRepository, AppSettingsRepository)
@@ -820,7 +813,7 @@ The `get_by_id()` and `delete()` methods verify user ownership when `user_id` is
 - `UserWithSettingsOut` - Combined user + settings response
 
 #### Authentication Dependency (`src/api/security.py`)
-- `get_current_user()` - Extracts `X-Telegram-User-Id` header, verifies user exists and is approved (403 if not)
+- `get_current_user()` - Requires the API key, reads the `X-Telegram-User-Id` header, verifies user exists and is approved (403 if not)
 - `get_current_user_optional()` - Same, but returns None when the header is missing or the user is unknown or not approved
 
 **Usage:**
