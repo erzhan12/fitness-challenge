@@ -3,6 +3,8 @@
 import re
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from tests.api.conftest import make_challenge_model, make_exercise_type_model, make_log_model, make_user_stats_model
 
 
@@ -160,6 +162,38 @@ class TestValidAuthentication:
             headers={**{"Authorization": api_key}, **user_context_headers},
         )
         assert response.status_code == 201
+
+
+class TestUnconfiguredApiKey:
+    """A blank ADMIN_API_KEY must reject every request, not match a blank token."""
+
+    @pytest.mark.parametrize("configured", ["", "   "])
+    @pytest.mark.parametrize("header", ["Bearer ", "   ", b"\xa0", "Bearer some-key"])
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        [
+            ("GET", "/api/v1/users"),
+            ("GET", "/api/v1/users/me/settings"),
+            ("GET", "/jobs/registration"),
+        ],
+    )
+    def test_blank_configured_key_rejects_requests(
+        self, client, mock_repos, user_context_headers, method, path, header, configured
+    ):
+        with patch("app.config.settings.ADMIN_API_KEY", configured), patch(
+            "src.api.routers.users.app_user_repo.get_all", new=AsyncMock(return_value=[])
+        ), patch(
+            "src.api.routers.users.user_settings_repo.get_or_create", new=AsyncMock()
+        ) as get_settings, patch(
+            "app.routers.admin.app_settings_repo.get_singleton", new=AsyncMock()
+        ) as get_app_settings:
+            response = client.request(
+                method, path, headers={**user_context_headers, "Authorization": header}
+            )
+
+        assert response.status_code == 403
+        get_settings.assert_not_awaited()
+        get_app_settings.assert_not_awaited()
 
 
 class TestPublicEndpoints:
