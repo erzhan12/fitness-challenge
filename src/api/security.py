@@ -6,7 +6,7 @@ Supports user context via X-Telegram-User-Id header for multi-user operations.
 """
 
 from typing import Optional
-from fastapi import HTTPException, Security, Header, status
+from fastapi import Depends, HTTPException, Security, Header, status
 from fastapi.security import APIKeyHeader
 from app.config import settings
 from src.core.models import AppUser
@@ -80,19 +80,21 @@ async def verify_api_key_optional(
 
 
 async def get_current_user(
+    _: str = Depends(verify_api_key),
     x_telegram_user_id: Optional[str] = Header(None, alias="X-Telegram-User-Id"),
 ) -> AppUser:
     """Get the current user from X-Telegram-User-Id header.
 
-    This dependency is used for user-scoped endpoints that require authentication.
-    The user must exist and be approved.
+    The header only selects the user, it does not authenticate the caller, so a
+    valid API key is required as well. The user must exist and be approved.
 
     Args:
+        _: Validated API key (enforced by verify_api_key)
         x_telegram_user_id: Telegram user ID from header
 
     Raises:
-        HTTPException: 401 if header is missing
-        HTTPException: 403 if user not found or not approved
+        HTTPException: 401 if the API key or header is missing
+        HTTPException: 403 if the API key is invalid, or user not found or not approved
 
     Returns:
         The authenticated AppUser instance

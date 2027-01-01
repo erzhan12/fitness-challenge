@@ -12,11 +12,11 @@ from tests.api.conftest import make_challenge_model, make_exercise_type_model
 class TestListChallenges:
     """Tests for GET /api/v1/challenges."""
 
-    def test_list_challenges_success(self, client, mock_repos, challenge_model, user_context_headers):
+    def test_list_challenges_success(self, client, mock_repos, challenge_model, auth_and_user_headers):
         """Test successful listing of challenges."""
         mock_repos["challenge"].get_all.return_value = [challenge_model]
 
-        response = client.get("/api/v1/challenges", headers=user_context_headers)
+        response = client.get("/api/v1/challenges", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
@@ -24,39 +24,39 @@ class TestListChallenges:
         assert data[0]["challenge_name"] == "January Push-up Challenge"
         assert data[0]["target_total"] == 33 * 31  # daily_target × total_days
 
-    def test_list_challenges_empty(self, client, mock_repos, user_context_headers):
+    def test_list_challenges_empty(self, client, mock_repos, auth_and_user_headers):
         """Test listing when no challenges exist."""
         mock_repos["challenge"].get_all.return_value = []
 
-        response = client.get("/api/v1/challenges", headers=user_context_headers)
+        response = client.get("/api/v1/challenges", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         assert response.json() == []
 
     def test_list_challenges_filter_exercise_type(
-        self, client, mock_repos, challenge_model, user_context_headers
+        self, client, mock_repos, challenge_model, auth_and_user_headers
     ):
         """Test filtering by exercise type ID."""
         mock_repos["challenge"].get_all.return_value = [challenge_model]
 
-        response = client.get("/api/v1/challenges?exercise_type_id=1", headers=user_context_headers)
+        response = client.get("/api/v1/challenges?exercise_type_id=1", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         mock_repos["challenge"].get_all.assert_awaited_once_with(
             filters={"exercise_type_id": 1}, user_id=1
         )
 
-    def test_list_challenges_filter_active(self, client, mock_repos, challenge_model, user_context_headers):
+    def test_list_challenges_filter_active(self, client, mock_repos, challenge_model, auth_and_user_headers):
         """Test filtering by active status."""
         mock_repos["challenge"].get_all.return_value = [challenge_model]
 
-        response = client.get("/api/v1/challenges?is_active=true", headers=user_context_headers)
+        response = client.get("/api/v1/challenges?is_active=true", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         mock_repos["challenge"].get_all.assert_awaited_once_with(filters={"is_active": True}, user_id=1)
 
     def test_list_challenges_with_computed_fields(
-        self, client, mock_repos, challenge_model, user_context_headers
+        self, client, mock_repos, challenge_model, auth_and_user_headers
     ):
         """Test that computed fields (total_days, is_current) are included."""
         mock_repos["challenge"].get_all.return_value = [
@@ -73,7 +73,7 @@ class TestListChallenges:
             )
         ]
 
-        response = client.get("/api/v1/challenges", headers=user_context_headers)
+        response = client.get("/api/v1/challenges", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
@@ -86,22 +86,22 @@ class TestListChallenges:
 class TestGetChallenge:
     """Tests for GET /api/v1/challenges/{challenge_id}."""
 
-    def test_get_challenge_success(self, client, mock_repos, challenge_model, user_context_headers):
+    def test_get_challenge_success(self, client, mock_repos, challenge_model, auth_and_user_headers):
         """Test successful retrieval of single challenge."""
         mock_repos["challenge"].get_by_id.return_value = challenge_model
 
-        response = client.get("/api/v1/challenges/1", headers=user_context_headers)
+        response = client.get("/api/v1/challenges/1", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == 1
         assert data["challenge_name"] == "January Push-up Challenge"
 
-    def test_get_challenge_not_found(self, client, mock_repos, user_context_headers):
+    def test_get_challenge_not_found(self, client, mock_repos, auth_and_user_headers):
         """Test 404 when challenge doesn't exist."""
         mock_repos["challenge"].get_by_id.return_value = None
 
-        response = client.get("/api/v1/challenges/999", headers=user_context_headers)
+        response = client.get("/api/v1/challenges/999", headers=auth_and_user_headers)
 
         assert response.status_code == 404
         assert "not found" in response.json()["detail"].lower()

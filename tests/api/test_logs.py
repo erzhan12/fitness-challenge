@@ -9,11 +9,11 @@ from src.api.models import ExerciseStatsOut
 class TestListLogs:
     """Tests for GET /api/v1/logs."""
 
-    def test_list_logs_success(self, client, mock_repos, log_model, user_context_headers):
+    def test_list_logs_success(self, client, mock_repos, log_model, auth_and_user_headers):
         """Test successful listing of logs."""
         mock_repos["log"].get_all.return_value = ([log_model], 1)
 
-        response = client.get("/api/v1/logs", headers=user_context_headers)
+        response = client.get("/api/v1/logs", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
@@ -22,44 +22,44 @@ class TestListLogs:
         assert len(data["data"]) == 1
         assert data["data"][0]["count"] == 25
 
-    def test_list_logs_empty(self, client, mock_repos, user_context_headers):
+    def test_list_logs_empty(self, client, mock_repos, auth_and_user_headers):
         """Test listing when no logs exist."""
         mock_repos["log"].get_all.return_value = ([], 0)
 
-        response = client.get("/api/v1/logs", headers=user_context_headers)
+        response = client.get("/api/v1/logs", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
         assert data["data"] == []
         assert data["pagination"]["total"] == 0
 
-    def test_list_logs_filter_exercise_type(self, client, mock_repos, user_context_headers):
+    def test_list_logs_filter_exercise_type(self, client, mock_repos, auth_and_user_headers):
         """Test filtering by exercise type ID."""
         mock_repos["log"].get_all.return_value = ([], 0)
 
-        response = client.get("/api/v1/logs?exercise_type_id=1", headers=user_context_headers)
+        response = client.get("/api/v1/logs?exercise_type_id=1", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         mock_repos["log"].get_all.assert_awaited_once_with(
             filters={"exercise_type_id": 1}, limit=50, offset=0, user_id=1
         )
 
-    def test_list_logs_filter_challenge(self, client, mock_repos, user_context_headers):
+    def test_list_logs_filter_challenge(self, client, mock_repos, auth_and_user_headers):
         """Test filtering by challenge ID."""
         mock_repos["log"].get_all.return_value = ([], 0)
 
-        response = client.get("/api/v1/logs?challenge_id=1", headers=user_context_headers)
+        response = client.get("/api/v1/logs?challenge_id=1", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         mock_repos["log"].get_all.assert_awaited_once_with(
             filters={"challenge_id": 1}, limit=50, offset=0, user_id=1
         )
 
-    def test_list_logs_filter_date_range(self, client, mock_repos, user_context_headers):
+    def test_list_logs_filter_date_range(self, client, mock_repos, auth_and_user_headers):
         """Test filtering by date range."""
         mock_repos["log"].get_all.return_value = ([], 0)
 
-        response = client.get("/api/v1/logs?date_from=2024-01-01&date_to=2024-01-31", headers=user_context_headers)
+        response = client.get("/api/v1/logs?date_from=2024-01-01&date_to=2024-01-31", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         mock_repos["log"].get_all.assert_awaited_once_with(
@@ -72,11 +72,11 @@ class TestListLogs:
             user_id=1,
         )
 
-    def test_list_logs_pagination(self, client, mock_repos, user_context_headers):
+    def test_list_logs_pagination(self, client, mock_repos, auth_and_user_headers):
         """Test pagination parameters."""
         mock_repos["log"].get_all.return_value = ([], 100)
 
-        response = client.get("/api/v1/logs?limit=10&offset=20", headers=user_context_headers)
+        response = client.get("/api/v1/logs?limit=10&offset=20", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
@@ -84,12 +84,12 @@ class TestListLogs:
         assert data["pagination"]["offset"] == 20
 
     def test_list_logs_includes_exercise_type(
-        self, client, mock_repos, log_model, user_context_headers
+        self, client, mock_repos, log_model, auth_and_user_headers
     ):
         """Test that exercise type details are included in response."""
         mock_repos["log"].get_all.return_value = ([log_model], 1)
 
-        response = client.get("/api/v1/logs", headers=user_context_headers)
+        response = client.get("/api/v1/logs", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
@@ -100,22 +100,22 @@ class TestListLogs:
 class TestGetLog:
     """Tests for GET /api/v1/logs/{log_id}."""
 
-    def test_get_log_success(self, client, mock_repos, log_model, user_context_headers):
+    def test_get_log_success(self, client, mock_repos, log_model, auth_and_user_headers):
         """Test successful retrieval of single log."""
         mock_repos["log"].get_by_id.return_value = log_model
 
-        response = client.get("/api/v1/logs/123", headers=user_context_headers)
+        response = client.get("/api/v1/logs/123", headers=auth_and_user_headers)
 
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == 123
         assert data["count"] == 25
 
-    def test_get_log_not_found(self, client, mock_repos, user_context_headers):
+    def test_get_log_not_found(self, client, mock_repos, auth_and_user_headers):
         """Test 404 when log doesn't exist."""
         mock_repos["log"].get_by_id.return_value = None
 
-        response = client.get("/api/v1/logs/999", headers=user_context_headers)
+        response = client.get("/api/v1/logs/999", headers=auth_and_user_headers)
 
         assert response.status_code == 404
         assert "not found" in response.json()["detail"].lower()

@@ -71,11 +71,11 @@ async def register_user(data: UserCreate) -> UserOut:
     response_model=UserWithSettingsOut,
     summary="Get current user profile",
     description="Get the profile and settings of the currently authenticated user. "
-    "Requires X-Telegram-User-Id header.",
+    "Requires API key authentication and the X-Telegram-User-Id header.",
     responses={
         200: {"description": "User profile and settings"},
-        401: {"model": ErrorResponse, "description": "Missing X-Telegram-User-Id header"},
-        403: {"model": ErrorResponse, "description": "User not found or not approved"},
+        401: {"model": ErrorResponse, "description": "Missing API key or X-Telegram-User-Id header"},
+        403: {"model": ErrorResponse, "description": "Invalid API key, or user not found or not approved"},
     },
 )
 async def get_current_user_profile(
@@ -95,11 +95,11 @@ async def get_current_user_profile(
     response_model=UserOut,
     summary="Update current user profile",
     description="Update the profile of the currently authenticated user. "
-    "Requires X-Telegram-User-Id header.",
+    "Requires API key authentication and the X-Telegram-User-Id header.",
     responses={
         200: {"description": "User profile updated"},
-        401: {"model": ErrorResponse, "description": "Missing X-Telegram-User-Id header"},
-        403: {"model": ErrorResponse, "description": "User not found or not approved"},
+        401: {"model": ErrorResponse, "description": "Missing API key or X-Telegram-User-Id header"},
+        403: {"model": ErrorResponse, "description": "Invalid API key, or user not found or not approved"},
     },
 )
 async def update_current_user_profile(
@@ -121,11 +121,11 @@ async def update_current_user_profile(
     response_model=UserSettingsOut,
     summary="Get current user settings",
     description="Get the settings of the currently authenticated user. "
-    "Requires X-Telegram-User-Id header.",
+    "Requires API key authentication and the X-Telegram-User-Id header.",
     responses={
         200: {"description": "User settings"},
-        401: {"model": ErrorResponse, "description": "Missing X-Telegram-User-Id header"},
-        403: {"model": ErrorResponse, "description": "User not found or not approved"},
+        401: {"model": ErrorResponse, "description": "Missing API key or X-Telegram-User-Id header"},
+        403: {"model": ErrorResponse, "description": "Invalid API key, or user not found or not approved"},
     },
 )
 async def get_current_user_settings(
@@ -141,11 +141,11 @@ async def get_current_user_settings(
     response_model=UserSettingsOut,
     summary="Update current user settings",
     description="Update the settings of the currently authenticated user. "
-    "Requires X-Telegram-User-Id header.",
+    "Requires API key authentication and the X-Telegram-User-Id header.",
     responses={
         200: {"description": "User settings updated"},
-        401: {"model": ErrorResponse, "description": "Missing X-Telegram-User-Id header"},
-        403: {"model": ErrorResponse, "description": "User not found or not approved"},
+        401: {"model": ErrorResponse, "description": "Missing API key or X-Telegram-User-Id header"},
+        403: {"model": ErrorResponse, "description": "Invalid API key, or user not found or not approved"},
     },
 )
 async def update_current_user_settings(

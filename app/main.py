@@ -140,7 +140,9 @@ Protected endpoints require an API key via the `Authorization` header:
 - `Authorization: Bearer <your-api-key>`
 - `Authorization: <your-api-key>`
 
-Read-only endpoints (GET) are accessible without authentication.
+User-scoped endpoints, including read-only ones, also require the
+`X-Telegram-User-Id` header, which selects the user to act for.
+Only user registration and health checks work without an API key.
 """,
     version="0.1.0",
     openapi_tags=openapi_tags,
