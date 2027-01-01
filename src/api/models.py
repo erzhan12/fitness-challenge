@@ -694,7 +694,10 @@ class UserUpdate(BaseModel):
 
 
 class UserSettingsOut(BaseModel):
-    """JSON representation of user settings."""
+    """JSON representation of user settings.
+
+    Credentials such as habit_reward_api_key are write-only: never add them here.
+    """
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -711,9 +714,6 @@ class UserSettingsOut(BaseModel):
             "Whether the LLM motivational line is appended to workout-log "
             "replies (does not affect evening reminders)"
         ),
-    )
-    habit_reward_api_key: str = Field(
-        "", description="API key for Habit Reward integration"
     )
     habit_reward_habit_id: Optional[int] = Field(
         None, description="Habit ID to mark as complete in Habit Reward"
@@ -737,7 +737,8 @@ class UserSettingsUpdate(BaseModel):
         None, description="Telegram chat ID"
     )
     habit_reward_api_key: Optional[str] = Field(
-        None, description="API key for Habit Reward integration"
+        None,
+        description="API key for Habit Reward integration (write-only, never returned)",
     )
     habit_reward_habit_id: Optional[int] = Field(
         None, description="Habit ID to mark as complete in Habit Reward"

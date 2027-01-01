@@ -186,7 +186,7 @@ The feature is **disabled** for a user if either field is empty/null.
 
 Manageable via:
 - Django admin panel (`/admin/`)
-- REST API: `PATCH /api/v1/users/me/settings` with `{"habit_reward_api_key": "hrk_...", "habit_reward_habit_id": 54}`
+- REST API: `PATCH /api/v1/users/me/settings` with `{"habit_reward_api_key": "hrk_...", "habit_reward_habit_id": 54}`. The key is write-only: API responses never include it.
 
 ### Environment Variable (shared, in `.env`)
 

@@ -4,6 +4,8 @@ from datetime import datetime, timezone as dt_timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from src.core import setup_django
 
 setup_django()
@@ -191,3 +193,50 @@ def test_update_current_user_profile(client, user_context_headers):
         assert response.status_code == 200
         payload = response.json()
         assert payload["first_name"] == "Updated"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "/api/v1/users/me", None),
+        ("GET", "/api/v1/users/me/settings", None),
+        ("PATCH", "/api/v1/users/me/settings", {}),
+        ("PATCH", "/api/v1/users/me/settings", {"habit_reward_api_key": "hrk_test_value"}),
+    ],
+)
+def test_settings_responses_omit_habit_reward_api_key(
+    client, user_context_headers, method, path, body
+):
+    """The Habit Reward key is write-only: accepted by PATCH, never returned."""
+    stored_settings = SimpleNamespace(
+        user_id=1,
+        telegram_chat_id=987654321,
+        is_reminder_active=True,
+        is_workout_motivation_active=True,
+        habit_reward_api_key="hrk_test_value",
+        habit_reward_habit_id=54,
+    )
+
+    with patch(
+        "src.api.security.app_user_repo.get_by_telegram_user_id",
+        new=AsyncMock(return_value=_make_approved_user()),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.get_by_user_id",
+        new=AsyncMock(return_value=stored_settings),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.get_or_create",
+        new=AsyncMock(return_value=stored_settings),
+    ), patch(
+        "src.api.routers.users.user_settings_repo.update",
+        new=AsyncMock(return_value=stored_settings),
+    ) as mock_update:
+        response = client.request(method, path, json=body, headers=user_context_headers)
+
+    assert response.status_code == 200
+    assert "habit_reward_api_key" not in response.text
+    assert "hrk_test_value" not in response.text
+    payload = response.json()
+    assert payload.get("settings", payload)["habit_reward_habit_id"] == 54
+    if body:
+        # The key must still reach the repository so the integration keeps working.
+        mock_update.assert_awaited_once_with(1, body)
