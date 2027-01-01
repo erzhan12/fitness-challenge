@@ -117,7 +117,7 @@ def _challenge_context():
     return challenge, etype
 
 
-async def _run(motivation_active: bool):
+async def _run(motivation_active: bool, comment: str = MOTIVATION_MARKER):
     patches = _base_patches(motivation_active)
     challenge, etype = _challenge_context()
 
@@ -178,7 +178,7 @@ async def _run(motivation_active: bool):
         ),
         patch(
             "app.services.workout_service.generate_motivational_response",
-            return_value=MOTIVATION_MARKER,
+            return_value=comment,
         ) as mock_motivation,
         patch(
             "app.services.workout_service._to_app_exercise_type",
@@ -205,10 +205,22 @@ async def test_motivation_enabled_appends_line():
     mock_motivation, sent_texts = await _run(motivation_active=True)
 
     mock_motivation.assert_called_once()
+    _, stats = mock_motivation.call_args.args
+    assert set(stats) == {"status", "today_total", "day_number"}
     # Stats line present.
     assert any("Push-ups" in t for t in sent_texts)
     # Motivational suffix present, wrapped in <i>…</i> per assembly.
     assert any(f"<i>{MOTIVATION_MARKER}</i>" in t for t in sent_texts)
+
+
+@pytest.mark.asyncio
+async def test_motivation_line_is_html_escaped():
+    """LLM text goes into an HTML message, so Telegram would reject raw < and &."""
+    _, sent_texts = await _run(
+        motivation_active=True, comment="You <3 push-ups & squats"
+    )
+
+    assert any("<i>You &lt;3 push-ups &amp; squats</i>" in t for t in sent_texts)
 
 
 @pytest.mark.asyncio

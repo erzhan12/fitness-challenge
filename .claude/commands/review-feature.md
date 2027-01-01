@@ -1,4 +1,10 @@
-We just implemented the feature described in the attached plan.
+Review an implemented feature against its plan.
+
+Plan file: $ARGUMENTS
+
+If no file is given, ask which `docs/features/NNNN_PLAN.md` to use.
+
+We just implemented the feature described in the plan.
 
 Please do a thorough code review:
 1. Make sure that the plan was correctly implemented.
@@ -8,4 +14,4 @@ Please do a thorough code review:
 5. Look for any weird syntax or style that doesn't match other parts of the codebase
 6. Review unit tests: verify they exist for all new functionality covering happy paths and edge cases, are isolated with proper mocking of external dependencies, follow existing test patterns and naming conventions, have clear descriptive names, are fast without unnecessary setup/teardown, and properly verify interactions with mocked objects
 
-Document your findings in docs/features/<N>_REVIEW.md unless a different file name is specified.
+Document your findings in docs/features/<NNNN>_REVIEW.md, with the same number as the plan, unless a different file name is specified.

@@ -2,7 +2,7 @@
 
 ## Scope and Method
 
-- Reviewed implementation against [0018_PLAN.md](./0018_PLAN.md) and the checklist in [commands/code_review.md](../../commands/code_review.md).
+- Reviewed implementation against [0018_PLAN.md](./0018_PLAN.md) and the checklist in [.claude/commands/review-feature.md](../../.claude/commands/review-feature.md).
 - Inspected the exception-day changes in:
   - `src/core/models.py`, `src/core/repositories.py`, `src/core/utils.py`, `src/core/validators.py`, `src/core/admin.py`
   - `src/api/models.py`, `src/api/services.py`, `src/api/routers/challenges.py`, `src/api/routers/exception_days.py`

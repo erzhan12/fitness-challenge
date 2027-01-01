@@ -1294,7 +1294,6 @@ async def process_incoming_message(
                         "status": stats["status"],
                         "today_total": stats["today_total"],
                         "day_number": stats["day_number"],
-                        "streak": "N/A",
                     },
                 )
                 witty_comments.append(comment)
@@ -1347,7 +1346,7 @@ async def process_incoming_message(
 
         full_response = "\n".join(final_parts)
         if witty_comments:
-            full_response += f"\n<i>{witty_comments[-1]}</i>"
+            full_response += f"\n<i>{escape(witty_comments[-1])}</i>"
 
         await send_telegram_message(chat_id, full_response)
     finally:
@@ -1555,7 +1554,7 @@ async def compute_evening_reminder(
         )
 
     message_lines.append("")
-    message_lines.append(f"<i>{motivation}</i>")
+    message_lines.append(f"<i>{escape(motivation)}</i>")
 
     message_html = "\n".join(message_lines)
 

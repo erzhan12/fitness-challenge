@@ -1,4 +1,4 @@
-Review the changed files in this branch (or staged/unstaged changes if on main). Use `git diff` to identify what changed, then review each file thoroughly.
+Review the changes on this branch. Use `git diff main...HEAD` for the committed changes and `git diff HEAD` for uncommitted ones; on `main`, review only the uncommitted changes. If there is no local `main` or it may be out of date, run `git fetch origin main` and use `origin/main` instead. Then review each changed file thoroughly.
 
 Cover every category below. Review a small diff yourself in one pass. Use subagents only when the change is large enough to split into independent parts (for example, unrelated modules), and give each one its own part. Report findings as a bullet list with only actual issues, not generic advice.
 

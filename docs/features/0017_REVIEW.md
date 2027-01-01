@@ -1,7 +1,7 @@
 # 0017 Review — Telegram `/challenge` Command
 
 ## Scope and Method
-- Reviewed implementation against [0017_PLAN.md](./0017_PLAN.md) and the checklist in [commands/code_review.md](../../commands/code_review.md).
+- Reviewed implementation against [0017_PLAN.md](./0017_PLAN.md) and the checklist in [.claude/commands/review-feature.md](../../.claude/commands/review-feature.md).
 - Inspected:
   - `app/models.py`
   - `app/services/challenge_flow.py`
