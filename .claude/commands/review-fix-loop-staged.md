@@ -6,6 +6,8 @@ Run `git diff --staged --name-only` to get staged files. If nothing is staged, f
 
 Save the file list — it stays fixed for all iterations.
 
+If the list came from staged files, also run `git diff --name-only` and note which of them already had unstaged changes.
+
 ## Step 2: Review loop (max 3 iterations)
 
 For each iteration:
@@ -32,7 +34,7 @@ Classify each finding:
 ### 2c. Decision
 
 - If **no CRITICAL issues**: break out of loop
-- If **CRITICAL issues found** and iteration < 3: fix ALL critical issues in the code, leave the fixes unstaged so the user can review them, then continue to next iteration (re-review the same file list)
+- If **CRITICAL issues found** and iteration < 3: fix ALL critical issues in the code, leave the fixes unstaged (in a file that already had unstaged changes, do not apply the fix; report it as remaining) so the user can review them, then continue to next iteration (re-review the same file list)
 - If **iteration 3 reached** and criticals remain: break out of loop and flag for manual review
 
 ## Step 3: Final summary
@@ -49,6 +51,7 @@ Print a structured summary:
 **Info:** (list each with file:line)
 
 **Unstaged fixes:** (list files the loop changed, or none)
+**Not fixed, file had unstaged changes:** (list files, or none)
 
 **Result:** Ready to commit / Manual review needed
 ```

@@ -4,7 +4,7 @@ A Telegram bot built with Python, FastAPI, and OpenAI to help users track fitnes
 
 ## Deployment: DigitalOcean Droplet + Telegram Webhook
 
-This application is deployed on a DigitalOcean Droplet using Docker (GHCR) and Postgres for production.
+This application is deployed on a DigitalOcean Droplet using Docker (GHCR) with a SQLite database in the mounted `data/` folder.
 
 ### 1. Environment Variables
 

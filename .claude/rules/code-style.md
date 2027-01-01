@@ -14,7 +14,7 @@
 - API tests mock the repositories with the `mock_repos` fixture from `tests/api/conftest.py`; tests that need real SQL use `@pytest.mark.django_db` (in-memory SQLite)
 
 ## Safety Rules
-- Editing files tracked by git needs no confirmation. Ask before overwriting or deleting anything git cannot restore: untracked files, `.env`, and databases under `data/`
+- Editing files tracked by git needs no confirmation. Ask before overwriting or deleting anything git cannot restore: untracked files, `.env`, and any database under `data/`, tracked or not
 - No `rm`, `del`, `rmdir`, or `rm -rf` without explicit approval
 - Package installs: explain what, why, and impact before proceeding
 - Database migrations: always confirm before running; never drop tables without approval

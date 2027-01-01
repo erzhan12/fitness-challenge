@@ -205,6 +205,8 @@ async def test_motivation_enabled_appends_line():
     mock_motivation, sent_texts = await _run(motivation_active=True)
 
     mock_motivation.assert_called_once()
+    _, stats = mock_motivation.call_args.args
+    assert set(stats) == {"status", "today_total", "day_number"}
     # Stats line present.
     assert any("Push-ups" in t for t in sent_texts)
     # Motivational suffix present, wrapped in <i>…</i> per assembly.

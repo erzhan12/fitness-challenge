@@ -814,7 +814,7 @@ The `get_by_id()` and `delete()` methods verify user ownership when `user_id` is
 
 #### Authentication Dependency (`src/api/security.py`)
 - `get_current_user()` - Requires the API key, reads the `X-Telegram-User-Id` header, verifies user exists and is approved (403 if not)
-- `get_current_user_optional()` - Same, but returns None when the header is missing or the user is unknown or not approved
+- `get_current_user_optional()` - Does not check the API key; returns None when the header is missing or invalid, or the user is unknown or not approved
 
 **Usage:**
 ```python
